@@ -1,16 +1,16 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
-import { generateToken } from "../lib/util.js";
+import { generateToken, jwtCookieOptions } from "../lib/util.js";
 import { ENV } from "../lib/env.js";
 import { sendWelcomeEmail } from "../emails/emailHandler.js";
 import cloudinary from "../lib/cloudinary.js";
 
 export const signup = async (req, resp) => {
-    const { fullname, email, password } = req.body;
+    const { fullname, email, password } = req.body ?? {};
 
 
     try {
-        if (!fullname || !email || !password) {
+        if (typeof fullname !== "string" || typeof email !== "string" || typeof password !== "string" || !fullname.trim() || !email.trim() || !password) {
             return resp.status(400).json({
                 success: false,
                 message: "All feilds are required"
@@ -26,8 +26,9 @@ export const signup = async (req, resp) => {
         }
 
         //check email
+        const normalizedEmail = email.trim().toLowerCase();
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!emailRegex.test(normalizedEmail)) {
             return resp.status(400).json({
                 success: false,
                 message: "Invalid email format"
@@ -35,7 +36,7 @@ export const signup = async (req, resp) => {
         }
 
         //user already exist
-        const existUser = await User.findOne({ email })
+        const existUser = await User.findOne({ email: normalizedEmail })
         if (existUser) {
             return resp.status(409).json({
                 success: false,
@@ -47,7 +48,7 @@ export const signup = async (req, resp) => {
 
         const hashPassword = await bcrypt.hash(password, 10);
 
-        const user = await User.create({ fullname, email, password: hashPassword });
+        const user = await User.create({ fullname: fullname.trim(), email: normalizedEmail, password: hashPassword });
 
         const token = generateToken(user._id, resp);
 
@@ -77,6 +78,12 @@ export const signup = async (req, resp) => {
 
     } catch (error) {
         console.log(error);
+        if (error?.code === 11000) {
+            return resp.status(409).json({
+                success: false,
+                message: "Email is already registered",
+            });
+        }
         resp.status(500).json({
             success: false,
             message: "Internal Server Error"
@@ -84,15 +91,15 @@ export const signup = async (req, resp) => {
     }
 }
 export const login = async (req, resp) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
     try {
-        if (!email || !password) {
+        if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
             return resp.status(400).json({
                 success: false,
                 message: "Email and password are required"
             });
         }
-        const user = await User.findOne({ email: email })
+        const user = await User.findOne({ email: email.trim().toLowerCase() })
         if (!user) {
             return resp.status(400).json({
                 success: false,
@@ -129,7 +136,7 @@ export const login = async (req, resp) => {
 }
 
 export const logout = async (_, resp) => {
-    resp.cookie("jwt", "", { maxAge: 0 });
+    resp.clearCookie("jwt", jwtCookieOptions);
     return resp.status(200).json({
         success: true,
         message: "Logged out successfully"
@@ -138,11 +145,17 @@ export const logout = async (_, resp) => {
 
 export const updateProfile = async (req, resp) => {
     try {
-        const { profilePic } = req.body
-        if (!profilePic) {
+        const { profilePic } = req.body ?? {}
+        if (typeof profilePic !== "string" || !profilePic.trim()) {
             return resp.status(400).json({
                 success: false,
                 message: "Profile picture is required"
+            })
+        }
+        if (profilePic.length > 9 * 1024 * 1024) {
+            return resp.status(413).json({
+                success: false,
+                message: "Profile picture payload is too large"
             })
         }
         const userId = req.user._id;

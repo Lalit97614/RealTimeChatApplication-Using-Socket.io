@@ -65,6 +65,9 @@ const startServer = async () => {
     if (!ENV.JWT_SECRET || ENV.JWT_SECRET.length < 32) {
         throw new Error("JWT_SECRET is required and must be at least 32 characters");
     }
+    if (ENV.NODE_ENV === "production" && !ENV.ARCJET_API_KEY) {
+        throw new Error("ARCJET_API_KEY is required in production");
+    }
 
     await connectDB();
     app.listen(PORT, "0.0.0.0", () => {
