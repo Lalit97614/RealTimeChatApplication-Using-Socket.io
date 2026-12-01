@@ -29,7 +29,14 @@ export const protectedRoute =async(req,resp,next)=>{
         req.user=user
         next();
     } catch (error) {
-      console.error("Error in protectedRoute middleware",error)  
+      if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
+        return resp.status(401).json({
+          success: false,
+          message: "Unauthorized - Invalid or expired token",
+        });
+      }
+
+      console.error("Error in protectedRoute middleware",error)
       return resp.status(500).json({
         success:false,
         message:"Internal server error"
