@@ -1,4 +1,5 @@
 import cloudinary from "../lib/cloudinary.js";
+import mongoose from "mongoose";
 import Message from "../models/Message.js";
 import User from "../models/User.js";
 
@@ -22,6 +23,15 @@ export const getMessageByUserId = async (req, resp) => {
     const myId = req.user._id;
     const { id: userToChatId } = req.params;
 
+    if (!mongoose.isValidObjectId(userToChatId)) {
+      return resp.status(400).json({ error: "Invalid user id" });
+    }
+
+    const recipientExists = await User.exists({ _id: userToChatId });
+    if (!recipientExists) {
+      return resp.status(404).json({ error: "User not found" });
+    }
+
     const messages = await Message.find({
       $or: [
         { senderId: myId, receiverId: userToChatId },
@@ -39,9 +49,34 @@ export const getMessageByUserId = async (req, resp) => {
 
 export const sendMessage=async(req,resp)=>{
     try {
-        const {text,image}=req.body;
+        const {text,image}=req.body ?? {};
         const {id:receiverId}=req.params
         const senderId=req.user._id
+
+        if (!mongoose.isValidObjectId(receiverId)) {
+            return resp.status(400).json({ error: "Invalid receiver id" });
+        }
+        if (text !== undefined && typeof text !== "string") {
+            return resp.status(400).json({ error: "Text must be a string" });
+        }
+        if (image !== undefined && typeof image !== "string") {
+            return resp.status(400).json({ error: "Image must be a string" });
+        }
+
+        const cleanText = text?.trim();
+        if (cleanText && cleanText.length > 5000) {
+            return resp.status(400).json({ error: "Text must be 5000 characters or fewer" });
+        }
+        if (image && image.length > 9 * 1024 * 1024) {
+            return resp.status(413).json({ error: "Image payload is too large" });
+        }
+        if (!cleanText && !image) {
+            return resp.status(400).json({ error: "Message text or image is required" });
+        }
+        if (!(await User.exists({ _id: receiverId }))) {
+            return resp.status(404).json({ error: "Receiver not found" });
+        }
+
         let imageUrl;
         if (image){
            const uploadResponse=await cloudinary.uploader.upload(image);
@@ -51,7 +86,7 @@ export const sendMessage=async(req,resp)=>{
         const newMessage= new Message({
             senderId,
             receiverId,
-            text,
+            text: cleanText,
             image:imageUrl,
         });
         await newMessage.save();

@@ -1,5 +1,6 @@
 import aj from "../lib/arcjet.js";
-import { isSpoofedBot } from "@arcjet/inspect";
+import { ENV } from "../lib/env.js";
+
 export const arecjetProtection = async (req, resp, next) => {
     try {
         const decision = await aj.protect(req);
@@ -26,7 +27,16 @@ export const arecjetProtection = async (req, resp, next) => {
         next();
 
     } catch (error) {
-        console.log("Arcjet Protection Error:", error);
-        next();
+        console.error("Arcjet Protection Error:", error);
+
+        // Do not bypass security checks if Arcjet is unavailable in production.
+        if (ENV.NODE_ENV === "production") {
+            return resp.status(503).json({
+                success: false,
+                message: "Security check is temporarily unavailable",
+            });
+        }
+
+        return next();
     }
 };
