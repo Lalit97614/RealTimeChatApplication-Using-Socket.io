@@ -33,7 +33,6 @@ export const protectedRoute =async(req,resp,next)=>{
       return resp.status(500).json({
         success:false,
         message:"Internal server error"
-
       }) 
     }
 }
