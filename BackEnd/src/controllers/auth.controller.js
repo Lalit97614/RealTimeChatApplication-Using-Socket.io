@@ -1,6 +1,5 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
-import jwt from 'jsonwebtoken'
 import { generateToken } from "../lib/util.js";
 import { ENV } from "../lib/env.js";
 import { sendWelcomeEmail } from "../emails/emailHandler.js";
@@ -148,12 +147,16 @@ export const updateProfile = async (req, resp) => {
         }
         const userId = req.user._id;
         const uploadResponse = await cloudinary.uploader.upload(profilePic);
-        const updatedUser = await User.findByIdAndUpdate(userId, { profilePic: uploadResponse.secure_url }, { new: true })
+        const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            { profilePic: uploadResponse.secure_url },
+            { new: true, runValidators: true }
+        ).select("-password")
 
         return resp.status(200).json({
             success: true,
             message: "Profile pictue is uploaded",
-            User: updatedUser
+            user: updatedUser
         })
     } catch (error) {
         console.error("Error in updateProfile:", error);

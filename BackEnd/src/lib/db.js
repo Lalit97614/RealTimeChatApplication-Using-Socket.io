@@ -6,7 +6,7 @@ export const connectDB=async()=>{
         const conn=await mongooes.connect(ENV.MONGO_URI);
         console.log("MONGO CONNECTED:-",conn.connection.host);
     } catch (error) {
-       console.error("Error connection to MongoDB", error) 
-       process.exit(0);
+       console.error("Error connecting to MongoDB", error);
+       throw error;
     }
 } 

@@ -10,8 +10,25 @@ import cookieParser from "cookie-parser"
 
 import { ENV } from "./lib/env.js";
 const app=express();
-app.use(express.json())
+app.use(express.json({ limit: "10mb" }))
 app.use(cookieParser())
+
+// Allow the configured frontend to send and receive the HTTP-only JWT cookie.
+app.use((req, res, next) => {
+    const origin = req.get("Origin");
+    const clientUrl = ENV.CLIENT_URL?.replace(/\/$/, "");
+
+    if (origin && clientUrl && origin === clientUrl) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Access-Control-Allow-Credentials", "true");
+        res.setHeader("Vary", "Origin");
+        res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    }
+
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+});
 
 
 
@@ -43,8 +60,19 @@ if(ENV.NODE_ENV==="production"){
 
 
 
-app.listen(PORT,()=>{
+const startServer = async () => {
+    if (!ENV.MONGO_URI) throw new Error("MONGO_URI is required");
+    if (!ENV.JWT_SECRET || ENV.JWT_SECRET.length < 32) {
+        throw new Error("JWT_SECRET is required and must be at least 32 characters");
+    }
 
-    console.log(`Server is running on port ${PORT}`)
-    connectDB();
-})
+    await connectDB();
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Server is running on port ${PORT}`);
+    });
+};
+
+startServer().catch((error) => {
+    console.error("Backend startup failed:", error);
+    process.exit(1);
+});
