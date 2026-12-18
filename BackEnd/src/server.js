@@ -1,5 +1,5 @@
 import express from "express"
-
+import cors from "cors"
 import authRoutes from "./routes/auth.route.js"
 import messageRoutes from "./routes/message.route.js"
 import { fileURLToPath } from "url";
@@ -11,6 +11,7 @@ import cookieParser from "cookie-parser"
 import { ENV } from "./lib/env.js";
 const app=express();
 app.use(express.json({ limit: "10mb" }))
+app.use(cors({origin:ENV.CLIENT_URL,credentials:true}))
 app.use(cookieParser())
 
 // Allow the configured frontend to send and receive the HTTP-only JWT cookie.

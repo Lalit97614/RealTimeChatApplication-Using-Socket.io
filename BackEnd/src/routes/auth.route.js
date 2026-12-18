@@ -32,7 +32,7 @@ router.post("/logout", logout)
 router.post("/update-profile", protectedRoute, updateProfile)
 
 
-router.get("/checkout", protectedRoute, async (req, resp) => {
-   return resp.status(400).json(req.user)
+router.get("/check", protectedRoute, async (req, resp) => {
+   return resp.status(200).json(req.user)
 })
 export default router;
