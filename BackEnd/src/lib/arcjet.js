@@ -34,22 +34,25 @@
 import arcjet, { shield, detectBot, slidingWindow } from "@arcjet/node";
 import { ENV } from "./env.js";
 
+const isProduction = ENV.NODE_ENV === "production";
+
 const aj = arcjet({
   key: ENV.ARCJET_API_KEY,
   rules: [
-    shield({ mode: "LIVE" }),
+    shield({
+      mode: isProduction ? "LIVE" : "DRY_RUN",
+    }),
 
     detectBot({
-      // Postman login requests local testing ke dauran block nahi honge.
-      mode: ENV.NODE_ENV === "production" ? "LIVE" : "DRY_RUN",
+      mode: isProduction ? "LIVE" : "DRY_RUN",
       allow: [
         "CATEGORY:SEARCH_ENGINE",
       ],
     }),
 
     slidingWindow({
-      mode: "LIVE",
-      max: 5,
+      mode: isProduction ? "LIVE" : "DRY_RUN",
+      max: isProduction ? 5 : 100,
       interval: 60,
     }),
   ],
