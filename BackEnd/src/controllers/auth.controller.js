@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { generateToken, jwtCookieOptions } from "../lib/util.js";
 import { ENV } from "../lib/env.js";
 import { sendWelcomeEmail } from "../emails/emailHandler.js";
-import cloudinary from "../lib/cloudinary.js";
+
 
 export const signup = async (req, resp) => {
     const { fullname, email, password } = req.body ?? {};
@@ -145,38 +145,28 @@ export const logout = async (_, resp) => {
 
 export const updateProfile = async (req, resp) => {
     try {
-        const { profilePic } = req.body ?? {}
-        if (typeof profilePic !== "string" || !profilePic.trim()) {
-            return resp.status(400).json({
-                success: false,
-                message: "Profile picture is required"
-            })
+        const { profilePic } = req.body ?? {};
+        if (typeof profilePic !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(profilePic)) {
+            return resp.status(400).json({ success: false, message: "Choose a JPEG, PNG or WebP image." });
         }
-        if (profilePic.length > 9 * 1024 * 1024) {
-            return resp.status(413).json({
-                success: false,
-                message: "Profile picture payload is too large"
-            })
+        if (profilePic.length > 1024 * 1024) {
+            return resp.status(413).json({ success: false, message: "Profile picture is too large." });
         }
-        const userId = req.user._id;
-        const uploadResponse = await cloudinary.uploader.upload(profilePic);
         const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            { profilePic: uploadResponse.secure_url },
+            req.user._id,
+            { profilePic },
             { new: true, runValidators: true }
-        ).select("-password")
-
+        ).select("-password");
+        if (!updatedUser) {
+            return resp.status(404).json({ success: false, message: "User not found." });
+        }
         return resp.status(200).json({
             success: true,
-            message: "Profile pictue is uploaded",
+            message: "Profile picture updated.",
             user: updatedUser
-        })
-    } catch (error) {
-        console.error("Error in updateProfile:", error);
-
-        return resp.status(500).json({
-            success: false,
-            message: "Internal Server Error"
         });
+    } catch (error) {
+        console.error("Error saving profile picture:", error.message);
+        return resp.status(500).json({ success: false, message: "Could not save profile picture." });
     }
-}
+};

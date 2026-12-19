@@ -43,15 +43,31 @@ const useAuthStore = create((set) => ({
       set({ isLoggingIn: false });
     }
   },
+  updateProfile: async (data) => {
+    try {
+      const res = await axiosInstance.post("/auth/update-profile", data, { timeout: 60000 });
+      set({ authUser: res.data.user });
+      toast.success("Profile updated.");
+      return true;
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not update profile.");
+      return false;
+    }
+  },
   logout: async () => {
     try {
       await axiosInstance.post("/auth/logout");
       set({ authUser: null });
+      return true;
     } catch {
       toast.error("Could not log out. Please try again.");
+      return false;
     }
   },
 }));
 
 export { useAuthStore };
 export default useAuthStore;
+
+
+
